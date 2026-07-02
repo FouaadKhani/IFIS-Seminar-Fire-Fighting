@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Leaflet Test</title>
+
+  <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css">
+
+  <style>
+    html, body {
+      height: 100%;
+      margin: 0;
+    }
+
+    #map {
+    height:100vh;
+
+    } 
+    .emoji-marker {
+  font-size: 32px;
+  line-height: 40px;
+  text-align: center;
+}
+  </style>
+</head>
+
+<body>
+  <h1>Leaflet Test</h1>
+  <div id="map"></div>
+
+  <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+  <script>
+   /* console.log("Script läuft"); 
+    console.log("es funklt")
+
+    const map = L.map('map').setView([53.86, 10.69], 13);
+
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: 'Nihad'
+    }).addTo(map);
+*/
+    const map=L.map('map',{crs:L.CRS.Simple, minZoom:-2}); 
+    const imageDim=[[0,0],[652,722]]; 
+    L.imageOverlay('./Grundriss.png', imageDim).addTo(map); 
+    map.fitBounds(imageDim);
+    const customIcon= L.divIcon({html:'👤', className:'emoji-marker', iconSize:[30,30],iconAnchor:[15,15]});  
+    const customIcon2= L.divIcon({html:'👨‍🚒', className:'emoji-marker', iconSize:[30,30],iconAnchor:[15,15]});
+      
+    L.marker([500, 100], {icon: customIcon}) 
+    .addTo(map) 
+    .bindPopup("Nimm dir Zeit bin ey gleich tot")
+    L.marker([350, 300], {icon: customIcon2})
+    .addTo(map) 
+    .bindPopup('Person gefunden!');    
+
+
+    
+      
+    
+  </script>
+</body>
+</html> wird noch nicht
