@@ -1,0 +1,23 @@
+{
+  "firefighterIcon": {
+    "x": 500,
+    "y": 200,
+    "emoji": "👨‍🚒",
+    "orientation": 90
+  },
+  "victimIcon": {
+    "x": 500,
+    "y": 100,
+    "emoji": "👤"
+  },
+  "fireIcon": {
+    "x": 100,
+    "y": 100,
+    "emoji": "🔥"
+  },
+  "entryIcon": {
+    "x": 0,
+    "y": 270,
+    "emoji": "🚪"
+  }
+}

@@ -1,62 +1,472 @@
 <!DOCTYPE html>
-<html>
+<html lang="de">
 <head>
   <meta charset="utf-8">
-  <title>Leaflet Test</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Raumerkennung mit Leaflet</title>
 
   <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css">
 
   <style>
-    html, body {
+    html,
+    body,
+    #map {
       height: 100%;
       margin: 0;
     }
 
-    #map {
-    height:100vh;
+    body {
+      background: #eef2f4;
+      font-family: system-ui, sans-serif;
+    }
 
-    } 
+    .map-info {
+      min-width: 210px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: rgb(255 255 255 / 92%);
+      box-shadow: 0 1px 5px rgb(0 0 0 / 28%);
+      line-height: 1.35;
+    }
+
+    .map-info strong,
+    .map-info span {
+      display: block;
+    }
+
+    .map-info span {
+      margin-top: 3px;
+      color: #4b5563;
+      font-size: 13px;
+    }
+
+    .map-info button {
+      width: 100%;
+      margin-top: 9px;
+      padding: 6px 9px;
+      border: 0;
+      border-radius: 5px;
+      background: #b91c1c;
+      color: white;
+      cursor: pointer;
+    }
+
+    .map-info button[hidden] {
+      display: none;
+    }
+
     .emoji-marker {
-  font-size: 32px;
-  line-height: 40px;
-  text-align: center;
-}
+      background: transparent;
+      border: 0;
+      font-size: 30px;
+      line-height: 34px;
+      text-align: center;
+    }
+
+    .room-center {
+      border: 2px solid white;
+      border-radius: 50%;
+      background: #2563eb;
+      box-shadow: 0 0 0 2px #1d4ed8;
+    }
   </style>
 </head>
 
 <body>
-  <h1>Leaflet Test</h1>
-  <div id="map"></div>
+  <div id="map" aria-label="Interaktiver Grundriss"></div>
 
   <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
   <script>
-   /* console.log("Script läuft"); 
-    console.log("es funklt")
+    const IMAGE_HEIGHT = 652;
+    const imageBounds = [[0, 0], [IMAGE_HEIGHT, 722]];
 
-    const map = L.map('map').setView([53.86, 10.69], 13);
+    const map = L.map('map', {
+      crs: L.CRS.Simple,
+      minZoom: -2,
+      maxZoom: 3
+    });
 
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: 'Nihad'
-    }).addTo(map);
-*/
-    const map=L.map('map',{crs:L.CRS.Simple, minZoom:-2}); 
-    const imageDim=[[0,0],[652,722]]; 
-    L.imageOverlay('./Grundriss.png', imageDim).addTo(map); 
-    map.fitBounds(imageDim);
-    const customIcon= L.divIcon({html:'👤', className:'emoji-marker', iconSize:[30,30],iconAnchor:[15,15]});  
-    const customIcon2= L.divIcon({html:'👨‍🚒', className:'emoji-marker', iconSize:[30,30],iconAnchor:[15,15]});
-      
-    L.marker([500, 100], {icon: customIcon}) 
-    .addTo(map) 
-    .bindPopup("Nimm dir Zeit bin ey gleich tot")
-    L.marker([350, 300], {icon: customIcon2})
-    .addTo(map) 
-    .bindPopup('Person gefunden!');    
+    L.imageOverlay('./Grundriss.png', imageBounds).addTo(map);
+    map.fitBounds(imageBounds);
+    map.setMaxBounds([[-80, -80], [IMAGE_HEIGHT + 80, 802]]);
 
+    // Die Punkte der Raumumrisse stehen im Bildkoordinatensystem [x, y].
+    // Leaflet verwendet bei CRS.Simple dagegen [y, x], mit y von unten nach oben.
+    function toLeafletPolygon(points) {
+      return points.map(([x, y]) => [IMAGE_HEIGHT - y, x]);
+    }
 
-    
-      
-    
+    const rooms = [
+      {
+        name: 'Wohnen',
+        center: [470, 185],
+        polygon: toLeafletPolygon([
+          [23, 24], [287, 24], [287, 162], [389, 162], [389, 381],
+          [310, 381], [310, 382], [263, 385], [235, 385], [203, 339], [23, 339]
+        ])
+      },
+      {
+        name: 'Priv. Arbeiten',
+        center: [380, 457],
+        polygon: toLeafletPolygon([
+          [390, 162], [532, 162], [532, 385], [456, 385], [456, 381], [390, 381]
+        ])
+      },
+      {
+        name: 'Kind',
+        center: [350, 618],
+        polygon: toLeafletPolygon([
+          [532, 181], [701, 181], [701, 430], [574, 430], [574, 417], [532, 385]
+        ])
+      },
+      {
+        name: 'Schlafen',
+        center: [118, 638],
+        polygon: toLeafletPolygon([
+          [574, 430], [701, 430], [701, 631], [523, 631], [523, 472], [574, 459]
+        ])
+      },
+      {
+        name: 'Bad',
+        center: [100, 421],
+        polygon: toLeafletPolygon([
+          [322, 475], [521, 475], [521, 631], [322, 631]
+        ])
+      },
+      {
+        name: 'Diele',
+        center: [190, 283],
+        polygon: toLeafletPolygon([
+          [263, 385], [310, 385], [310, 381], [456, 381], [456, 385],
+          [532, 385], [574, 430], [574, 471], [521, 471], [521, 475],
+          [322, 475], [322, 651], [239, 651], [239, 519], [235, 519],
+          [235, 471], [236, 388]
+        ])
+      },
+      {
+        name: 'Küche',
+        center: [105, 130],
+        polygon: toLeafletPolygon([
+          [23, 465], [94, 465], [94, 455], [143, 455], [143, 460],
+          [235, 460], [235, 631], [23, 631]
+        ])
+      },
+      {
+        name: 'HWR',
+        center: [248, 130],
+        polygon: toLeafletPolygon([
+          [23, 339], [207, 339], [231, 363], [231, 468], [143, 468],
+          [143, 455], [94, 455], [94, 458], [23, 458]
+        ])
+      }
+    ];
+
+    const roomLayers = L.layerGroup().addTo(map);
+
+    rooms.forEach((room) => {
+      room.bounds = L.latLngBounds(room.polygon);
+
+      room.boundaryLayer = L.polygon(room.polygon, {
+        color: '#2563eb',
+        weight: 2,
+        fillColor: '#60a5fa',
+        fillOpacity: 0.06,
+        interactive: false
+      }).addTo(roomLayers);
+
+      room.centerLayer = L.marker(room.center, {
+        icon: L.divIcon({
+          className: 'room-center',
+          iconSize: [10, 10],
+          iconAnchor: [5, 5]
+        }),
+        interactive: false
+      }).addTo(roomLayers);
+
+      room.labelLayer = L.tooltip({
+        permanent: true,
+        direction: 'top',
+        offset: [0, -8],
+        className: 'room-label'
+      })
+        .setLatLng(room.center)
+        .setContent(room.name)
+        .addTo(roomLayers);
+    });
+
+    const info = L.control({ position: 'topright' });
+    info.onAdd = function () {
+      const container = L.DomUtil.create('div', 'map-info');
+      container.innerHTML = `
+        <strong id="room-status">Sticker verschieben</strong>
+        <span id="room-help">Den Feuerwehr-Sticker in eine blau umrandete Raumfläche ziehen.</span>
+        <button id="show-all" type="button" hidden>Gesamtansicht</button>
+      `;
+      L.DomEvent.disableClickPropagation(container);
+      return container;
+    };
+    info.addTo(map);
+
+    const roomStatus = document.querySelector('#room-status');
+    const roomHelp = document.querySelector('#room-help');
+    const showAllButton = document.querySelector('#show-all');
+
+    const firefighterIcon = L.divIcon({
+      html: '👨‍🚒',
+      className: 'emoji-marker',
+      iconSize: [36, 36],
+      iconAnchor: [18, 18]
+    });
+
+    const victimIcon = L.divIcon({
+      html: '👤',
+      className: 'emoji-marker',
+      iconSize: [34, 34],
+      iconAnchor: [17, 17]
+    });
+    const FireIcon = L.divIcon({
+      html: '🔥',
+      className: 'emoji-marker',
+      iconSize: [34, 34],
+      iconAnchor: [17, 17]
+    });
+    const EntryIcon = L.divIcon({
+      html: '🚪',
+      className: 'emoji-marker',
+      iconSize: [34, 34],
+      iconAnchor: [17, 17]
+    });
+
+    const stickers = {
+      victimIcon: L.marker([500, 100], { icon: victimIcon })
+        .addTo(map)
+        .bindPopup('Person gefunden!'),
+
+      fireIcon: L.marker([100, 100], { icon: FireIcon })
+        .addTo(map)
+        .bindPopup('Feuer gefunden!'),
+
+      entryIcon: L.marker([0, 270], { icon: EntryIcon })
+        .addTo(map)
+        .bindPopup('Notausgang!'),
+
+      firefighterIcon: L.marker([350, 300], {
+        icon: firefighterIcon,
+        draggable: true,
+        autoPan: true, 
+        zIndexOffset: 1000
+      })
+        .addTo(map) 
+        
+        .bindTooltip('Zieh mich in einen Raum', { direction: 'top', offset: [0, -16] })
+    };
+
+    const sticker = stickers.firefighterIcon;
+    let lastPositions = '';
+
+    async function updateStickerPositions() {
+      try {
+        const response = await fetch(`./positions.json?t=${Date.now()}`, {
+          cache: 'no-store'
+        });
+
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}`);
+        }
+
+        const positions = await response.json();
+        const currentPositions = JSON.stringify(positions);
+
+        // Nur bewegen, wenn DynamicPos.py neue Werte geschrieben hat.
+        // Dadurch kann der Feuerwehr-Sticker weiterhin von Hand gezogen werden.
+        if (currentPositions === lastPositions) {
+          return;
+        }
+
+        Object.entries(stickers).forEach(([name, marker]) => {
+          const position = positions[name];
+          if (Number.isFinite(position?.x) && Number.isFinite(position?.y)) {
+            marker.setLatLng([position.x, position.y]);
+          }
+        });
+
+        lastPositions = currentPositions;
+        showAllRooms({ fit: false });
+        updateDetection();
+      } catch (error) {
+        console.error('positions.json konnte nicht geladen werden:', error);
+      }
+    }
+
+    let roomMask = null;
+    let activeRoom = null;
+
+    function isPointInPolygon(latlng, polygon) {
+      const x = latlng.lng;
+      const y = latlng.lat;
+      let isInside = false;
+
+      for (let current = 0, previous = polygon.length - 1;
+        current < polygon.length;
+        previous = current++) {
+        const currentX = polygon[current][1];
+        const currentY = polygon[current][0];
+        const previousX = polygon[previous][1];
+        const previousY = polygon[previous][0];
+
+        // Punkte direkt auf einer Raumgrenze zählen ebenfalls zum Raum.
+        const crossProduct =
+          (x - currentX) * (previousY - currentY) -
+          (y - currentY) * (previousX - currentX);
+        const isOnSegment =
+          Math.abs(crossProduct) < 0.000001 &&
+          x >= Math.min(currentX, previousX) &&
+          x <= Math.max(currentX, previousX) &&
+          y >= Math.min(currentY, previousY) &&
+          y <= Math.max(currentY, previousY);
+
+        if (isOnSegment) {
+          return true;
+        }
+
+        const crossesEdge =
+          (currentY > y) !== (previousY > y) &&
+          x < ((previousX - currentX) * (y - currentY)) /
+            (previousY - currentY) + currentX;
+
+        if (crossesEdge) {
+          isInside = !isInside;
+        }
+      }
+
+      return isInside;
+    }
+
+    function findRoom(latlng) {
+      return rooms.find((room) => isPointInPolygon(latlng, room.polygon)) ?? null;
+    }
+
+    function updateStickerVisibility(focusedRoom = null) {
+      Object.entries(stickers).forEach(([name, marker]) => {
+        const isFirefighter = name === 'firefighterIcon';
+        const isInFocusedRoom =
+          focusedRoom && isPointInPolygon(marker.getLatLng(), focusedRoom.polygon);
+        const shouldBeVisible = !focusedRoom || isFirefighter || isInFocusedRoom;
+
+        if (shouldBeVisible && !map.hasLayer(marker)) {
+          marker.addTo(map);
+        } else if (!shouldBeVisible && map.hasLayer(marker)) {
+          map.removeLayer(marker);
+        }
+      });
+    }
+
+    function removeMask() {
+      if (roomMask) {
+        map.removeLayer(roomMask);
+        roomMask = null;
+      }
+    }
+
+    function resetRoomStyles() {
+      rooms.forEach((room) => {
+        room.boundaryLayer.setStyle({
+          color: '#2563eb',
+          fillColor: '#60a5fa',
+          fillOpacity: 0.06
+        });
+        room.centerLayer.setOpacity(1);
+        room.labelLayer.setOpacity(1);
+      });
+    }
+
+    function showAllRooms({ fit = true } = {}) {
+      activeRoom = null;
+      removeMask();
+      resetRoomStyles();
+      updateStickerVisibility();
+      roomStatus.textContent = 'Sticker verschieben';
+      roomHelp.textContent = 'Den Feuerwehr-Sticker in eine blau umrandete Raumfläche ziehen.';
+      showAllButton.hidden = true;
+
+      if (fit) {
+        map.fitBounds(imageBounds, { animate: true });
+      }
+    }
+
+    function focusRoom(room) {
+      activeRoom = room;
+      removeMask();
+      updateStickerVisibility(room);
+
+      rooms.forEach((candidate) => {
+        const isActive = candidate === room;
+        candidate.boundaryLayer.setStyle({
+          color: isActive ? '#16a34a' : 'transparent',
+          fillColor: isActive ? '#4ade80' : 'transparent',
+          fillOpacity: isActive ? 0.14 : 0
+        });
+        candidate.centerLayer.setOpacity(isActive ? 1 : 0);
+        candidate.labelLayer.setOpacity(isActive ? 1 : 0);
+      });
+
+      // Der äußere Ring verdeckt den Plan; der Raumumriss ist als Loch ausgespart.
+      const outside = [
+        [-500, -500],
+        [-500, 1222],
+        [1152, 1222],
+        [1152, -500]
+      ];
+      roomMask = L.polygon([outside, room.polygon], {
+        stroke: false,
+        fillColor: '#eef2f4',
+        fillOpacity: 1,
+        fillRule: 'evenodd',
+        interactive: false
+      }).addTo(map);
+
+      room.boundaryLayer.bringToFront();
+      sticker.setZIndexOffset(1000);
+      roomStatus.textContent = `Raum: ${room.name}`;
+      roomHelp.textContent = 'Der Sticker liegt innerhalb der Raumgrenzen.';
+      showAllButton.hidden = false;
+      map.fitBounds(room.bounds, { padding: [25, 25], maxZoom: 2, animate: true });
+    }
+
+    function updateDetection({ focus = false } = {}) {
+      const room = findRoom(sticker.getLatLng());
+
+      if (room) {
+        roomStatus.textContent = `Erkannt: ${room.name}`;
+        roomHelp.textContent = 'Sticker loslassen, um nur diesen Raum anzuzeigen.';
+        if (focus) {
+          focusRoom(room);
+        }
+      } else {
+        roomStatus.textContent = 'Kein Raum erkannt';
+        roomHelp.textContent = 'Der Sticker liegt außerhalb aller Raumflächen.';
+        if (focus) {
+          showAllRooms();
+        }
+      }
+    }
+
+    sticker.on('dragstart', () => showAllRooms({ fit: false }));
+    sticker.on('drag', () => updateDetection());
+    sticker.on('dragend', () => updateDetection({ focus: true }));
+
+    showAllButton.addEventListener('click', () => showAllRooms());
+
+    // Praktisch zum Testen: Ein Klick in den Plan versetzt den Sticker direkt.
+    map.on('click', (event) => {
+      sticker.setLatLng(event.latlng);
+      updateDetection({ focus: true });
+    });
+
+    // Zweimal pro Sekunde nach neuen Werten aus DynamicPos.py suchen.
+    // test.html muss dazu über einen lokalen Webserver geöffnet werden.
+    updateStickerPositions();
+    setInterval(updateStickerPositions, 500);
   </script>
 </body>
-</html> wird noch nicht
+</html>
