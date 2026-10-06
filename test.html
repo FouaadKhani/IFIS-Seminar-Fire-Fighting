@@ -20,41 +20,6 @@
       font-family: system-ui, sans-serif;
     }
 
-    .map-info {
-      min-width: 210px;
-      padding: 10px 12px;
-      border-radius: 8px;
-      background: rgb(255 255 255 / 92%);
-      box-shadow: 0 1px 5px rgb(0 0 0 / 28%);
-      line-height: 1.35;
-    }
-
-    .map-info strong,
-    .map-info span {
-      display: block;
-    }
-
-    .map-info span {
-      margin-top: 3px;
-      color: #4b5563;
-      font-size: 13px;
-    }
-
-    .map-info button {
-      width: 100%;
-      margin-top: 9px;
-      padding: 6px 9px;
-      border: 0;
-      border-radius: 5px;
-      background: #b91c1c;
-      color: white;
-      cursor: pointer;
-    }
-
-    .map-info button[hidden] {
-      display: none;
-    }
-
     .emoji-marker {
       background: transparent;
       border: 0;
@@ -68,6 +33,80 @@
       border-radius: 50%;
       background: #2563eb;
       box-shadow: 0 0 0 2px #1d4ed8;
+    }
+
+    .map-compass {
+      position: absolute;
+      z-index: 800;
+      box-sizing: border-box;
+      width: 48px;
+      height: 48px;
+      border: 1px solid #cbd5e1;
+      border-radius: 50%;
+      background: rgb(255 255 255 / 92%);
+      box-shadow: 0 1px 4px rgb(0 0 0 / 20%);
+      pointer-events: none;
+    }
+
+    .compass-direction {
+      position: absolute;
+      color: #475569;
+      font-size: 9px;
+      font-weight: 700;
+      line-height: 10px;
+    }
+
+    .compass-north,
+    .compass-south {
+      left: 50%;
+      transform: translateX(-50%);
+    }
+
+    .compass-north { top: 2px; color: #b91c1c; }
+    .compass-east { right: 3px; top: 18px; }
+    .compass-south { bottom: 2px; }
+    .compass-west { left: 3px; top: 18px; }
+
+    .compass-needle {
+      position: absolute;
+      inset: 0;
+      transform: rotate(0deg);
+      transition: transform 180ms linear;
+    }
+
+    .compass-needle::before,
+    .compass-needle::after {
+      position: absolute;
+      left: calc(50% - 4px);
+      width: 0;
+      height: 0;
+      border-right: 4px solid transparent;
+      border-left: 4px solid transparent;
+      content: '';
+    }
+
+    .compass-needle::before {
+      top: calc(50% - 11px);
+      border-bottom: 11px solid #dc2626;
+    }
+
+    .compass-needle::after {
+      top: 50%;
+      border-top: 11px solid #64748b;
+    }
+
+    .compass-pivot {
+      position: absolute;
+      top: calc(50% - 2px);
+      left: calc(50% - 2px);
+      width: 4px;
+      height: 4px;
+      border-radius: 50%;
+      background: #0f172a;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .compass-needle { transition: none; }
     }
   </style>
 </head>
@@ -99,7 +138,7 @@
     const rooms = [
       {
         name: 'Wohnen',
-        center: [470, 185],
+        center: [470, 160],
         polygon: toLeafletPolygon([
           [23, 24], [287, 24], [287, 162], [389, 162], [389, 381],
           [310, 381], [310, 382], [263, 385], [235, 385], [203, 339], [23, 339]
@@ -194,22 +233,44 @@
         .addTo(roomLayers);
     });
 
-    const info = L.control({ position: 'topright' });
-    info.onAdd = function () {
-      const container = L.DomUtil.create('div', 'map-info');
-      container.innerHTML = `
-        <strong id="room-status">Sticker verschieben</strong>
-        <span id="room-help">Den Feuerwehr-Sticker in eine blau umrandete Raumfläche ziehen.</span>
-        <button id="show-all" type="button" hidden>Gesamtansicht</button>
-      `;
-      L.DomEvent.disableClickPropagation(container);
-      return container;
-    };
-    info.addTo(map);
+    const COMPASS_SIZE = 48;
+    // Der Kompass sitzt oben rechts innerhalb des Grundrisses bzw. des aktiven Raums.
+    const compassContainer = L.DomUtil.create('div', 'map-compass', map.getContainer());
+    compassContainer.setAttribute('role', 'img');
+    compassContainer.setAttribute('aria-label', 'Kompass: Ausrichtung noch nicht verfügbar');
+    compassContainer.innerHTML = `
+      <span class="compass-direction compass-north" aria-hidden="true">N</span>
+      <span class="compass-direction compass-east" aria-hidden="true">E</span>
+      <span class="compass-direction compass-south" aria-hidden="true">S</span>
+      <span class="compass-direction compass-west" aria-hidden="true">W</span>
+      <div id="compass-needle" class="compass-needle" aria-hidden="true"></div>
+      <div class="compass-pivot" aria-hidden="true"></div>
+    `;
+    const compassNeedle = document.querySelector('#compass-needle');
+    let compassHeading = null;
+    let compassRotation = 0;
 
-    const roomStatus = document.querySelector('#room-status');
-    const roomHelp = document.querySelector('#room-help');
-    const showAllButton = document.querySelector('#show-all');
+    // IMU-Anbindung: window.setCompassHeading(winkelInGrad) aufrufen.
+    // 0° zeigt nach oben im Plan, 90° nach rechts; positive Winkel im Uhrzeigersinn.
+    // Der Grundriss hat keine geografische Nordreferenz und muss später kalibriert werden.
+    function setCompassHeading(degrees) {
+      if (!Number.isFinite(degrees)) {
+        return;
+      }
+
+      const heading = ((degrees % 360) + 360) % 360;
+      // Auch beim Übergang von 359° auf 0° nur den kürzesten Weg drehen.
+      const delta = compassHeading === null
+        ? heading
+        : ((heading - compassHeading + 540) % 360) - 180;
+      compassRotation += delta;
+      compassHeading = heading;
+      compassNeedle.style.transform = `rotate(${compassRotation}deg)`;
+      const label = `${Math.round(heading) % 360}°`;
+      compassContainer.setAttribute('aria-label', `Kompass: ${label}, relativ zum Grundriss`);
+    }
+
+    window.setCompassHeading = setCompassHeading;
 
     const firefighterIcon = L.divIcon({
       html: '👨‍🚒',
@@ -263,6 +324,7 @@
 
     const sticker = stickers.firefighterIcon;
     let lastPositions = '';
+    let lastOrientation;
 
     async function updateStickerPositions() {
       try {
@@ -275,7 +337,17 @@
         }
 
         const positions = await response.json();
-        const currentPositions = JSON.stringify(positions);
+        const orientation = positions.firefighterIcon?.orientation;
+        // Unveränderte Dateidaten sollen spätere direkte IMU-Updates nicht überschreiben.
+        if (Number.isFinite(orientation) && orientation !== lastOrientation) {
+          setCompassHeading(orientation);
+          lastOrientation = orientation;
+        }
+
+        // Winkeländerungen aktualisieren nur den Kompass, ohne Raumfokus oder Zoom zu ändern.
+        const currentPositions = JSON.stringify(Object.keys(stickers).map((name) => [
+          positions[name]?.x, positions[name]?.y
+        ]));
 
         // Nur bewegen, wenn DynamicPos.py neue Werte geschrieben hat.
         // Dadurch kann der Feuerwehr-Sticker weiterhin von Hand gezogen werden.
@@ -346,6 +418,63 @@
       return rooms.find((room) => isPointInPolygon(latlng, room.polygon)) ?? null;
     }
 
+    function updateCompassPosition() {
+      const polygon = activeRoom?.polygon ?? [
+        [0, 0], [IMAGE_HEIGHT, 0], [IMAGE_HEIGHT, 722], [0, 722]
+      ];
+      const points = polygon.map((point) => map.latLngToContainerPoint(point));
+      const screenPolygon = points.map((point) => [point.y, point.x]);
+      const size = map.getSize();
+      const inset = COMPASS_SIZE / 2 + 8;
+      const left = Math.max(inset, Math.min(...points.map((point) => point.x)) + inset);
+      const right = Math.min(size.x - inset, Math.max(...points.map((point) => point.x)) - inset);
+      const top = Math.max(inset, Math.min(...points.map((point) => point.y)) + inset);
+      const bottom = Math.min(size.y - inset, Math.max(...points.map((point) => point.y)) - inset);
+
+      // Auch bei L-förmigen Räumen muss die ganze Kompassfläche innerhalb der Umrisse liegen.
+      function fitsInside(x, y) {
+        if (!isPointInPolygon({ lng: x, lat: y }, screenPolygon)) {
+          return false;
+        }
+        return points.every((start, index) => {
+          const end = points[(index + 1) % points.length];
+          const dx = end.x - start.x;
+          const dy = end.y - start.y;
+          const lengthSquared = dx * dx + dy * dy;
+          const fraction = lengthSquared === 0 ? 0 : Math.max(0, Math.min(1,
+            ((x - start.x) * dx + (y - start.y) * dy) / lengthSquared));
+          const distanceSquared =
+            (x - start.x - fraction * dx) ** 2 + (y - start.y - fraction * dy) ** 2;
+          return distanceSquared >= inset ** 2;
+        });
+      }
+
+      // Zuerst im oberen rechten Viertel suchen, auch bei L-förmigen Räumen.
+      const regions = [
+        {
+          left: Math.max(left,
+            (Math.min(...points.map((point) => point.x)) + Math.max(...points.map((point) => point.x))) / 2),
+          bottom: Math.min(bottom,
+            (Math.min(...points.map((point) => point.y)) + Math.max(...points.map((point) => point.y))) / 2)
+        },
+        { left, bottom }
+      ];
+      for (const region of regions) {
+        for (let x = right; x >= region.left; x -= 8) {
+          for (let y = top; y <= region.bottom; y += 8) {
+            if (fitsInside(x, y)) {
+              compassContainer.style.left = `${x - COMPASS_SIZE / 2}px`;
+              compassContainer.style.top = `${y - COMPASS_SIZE / 2}px`;
+              compassContainer.hidden = false;
+              return;
+            }
+          }
+        }
+      }
+      // Wenn der Raum ganz außerhalb des Bildschirms liegt oder zu klein ist, nicht daneben anzeigen.
+      compassContainer.hidden = true;
+    }
+
     function updateStickerVisibility(focusedRoom = null) {
       Object.entries(stickers).forEach(([name, marker]) => {
         const isFirefighter = name === 'firefighterIcon';
@@ -385,13 +514,11 @@
       removeMask();
       resetRoomStyles();
       updateStickerVisibility();
-      roomStatus.textContent = 'Sticker verschieben';
-      roomHelp.textContent = 'Den Feuerwehr-Sticker in eine blau umrandete Raumfläche ziehen.';
-      showAllButton.hidden = true;
 
       if (fit) {
         map.fitBounds(imageBounds, { animate: true });
       }
+      updateCompassPosition();
     }
 
     function focusRoom(room) {
@@ -427,35 +554,34 @@
 
       room.boundaryLayer.bringToFront();
       sticker.setZIndexOffset(1000);
-      roomStatus.textContent = `Raum: ${room.name}`;
-      roomHelp.textContent = 'Der Sticker liegt innerhalb der Raumgrenzen.';
-      showAllButton.hidden = false;
       map.fitBounds(room.bounds, { padding: [25, 25], maxZoom: 2, animate: true });
+      updateCompassPosition();
     }
 
     function updateDetection({ focus = false } = {}) {
+      if (!focus) {
+        return;
+      }
       const room = findRoom(sticker.getLatLng());
-
       if (room) {
-        roomStatus.textContent = `Erkannt: ${room.name}`;
-        roomHelp.textContent = 'Sticker loslassen, um nur diesen Raum anzuzeigen.';
-        if (focus) {
-          focusRoom(room);
-        }
+        focusRoom(room);
       } else {
-        roomStatus.textContent = 'Kein Raum erkannt';
-        roomHelp.textContent = 'Der Sticker liegt außerhalb aller Raumflächen.';
-        if (focus) {
-          showAllRooms();
-        }
+        showAllRooms();
       }
     }
 
     sticker.on('dragstart', () => showAllRooms({ fit: false }));
-    sticker.on('drag', () => updateDetection());
     sticker.on('dragend', () => updateDetection({ focus: true }));
 
-    showAllButton.addEventListener('click', () => showAllRooms());
+    // Ohne Statuskasten kann die Gesamtansicht weiterhin per Escape geöffnet werden.
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') {
+        showAllRooms();
+      }
+    });
+
+    map.on('move zoom moveend zoomend resize', updateCompassPosition);
+    updateCompassPosition();
 
     // Praktisch zum Testen: Ein Klick in den Plan versetzt den Sticker direkt.
     map.on('click', (event) => {
@@ -467,6 +593,7 @@
     // test.html muss dazu über einen lokalen Webserver geöffnet werden.
     updateStickerPositions();
     setInterval(updateStickerPositions, 500);
-  </script>
+  </script> 
+
 </body>
 </html>
