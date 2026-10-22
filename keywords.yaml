@@ -1,0 +1,47 @@
+# id:        name used in detections AND in your ground-truth labels
+# variants:  spellings/forms that count as this keyword (spaces and hyphens
+#            are ignored, umlauts are folded: ü -> ue, ß -> ss)
+# min_score: optional fuzzy-match threshold 0-100 (default from detect.py)
+# exact:     optional; force exact match (auto-on for variants <= 5 chars)
+
+keywords:
+  - id: mayday
+    variants: [Mayday, Mäi Dei, May Day]
+  - id: atemschutznotfall
+    variants: [Atemschutznotfall, Atemschutz-Notfall]
+  - id: menschenrettung
+    variants: [Menschenrettung]
+  - id: person_vermisst
+    variants: [Person vermisst, vermisste Person, Personen vermisst]
+  - id: rueckzug
+    variants: [Rückzug, zurückziehen]
+  - id: wasser_marsch
+    variants: [Wasser marsch]
+  - id: wasser_halt
+    variants: [Wasser halt]
+  - id: angriffstrupp
+    variants: [Angriffstrupp]
+  - id: wassertrupp
+    variants: [Wassertrupp]
+  - id: schlauchtrupp
+    variants: [Schlauchtrupp]
+  - id: sicherheitstrupp
+    variants: [Sicherheitstrupp]
+  - id: gruppenfuehrer
+    variants: [Gruppenführer]
+  - id: einsatzleiter
+    variants: [Einsatzleiter, Einsatzleitung]
+  - id: maschinist
+    variants: [Maschinist]
+  - id: lagemeldung
+    variants: [Lagemeldung]
+  - id: atemschutz
+    variants: [Atemschutz, Atemschutzgeräteträger]
+  - id: flaschendruck
+    variants: [Flaschendruck, Druckkontrolle]
+  - id: feuer_aus
+    variants: [Feuer aus, Brand aus]
+  - id: unter_kontrolle
+    variants: [unter Kontrolle]
+  - id: verstanden
+    variants: [verstanden]
