@@ -1,0 +1,38 @@
+seed: 42
+color_tolerance: 35
+floors:
+  0: {image: examples/floor.svg, meters_per_pixel: 0.05, origin: [0, 0]}
+start: {x: 0.60, y: 1.60, floor: 0, heading_deg: 0}
+pdr:
+  gravity: 9.80665
+  stride_m: 0.05
+  accel_lowpass_s: 0.05
+  peak_mps2: 0.60
+  min_step_s: 0.32
+  tilt_lowpass_s: 0.45
+  stationary_window_s: 0.45
+  stationary_accel_var: 0.025
+  stationary_gyro_var: 0.0001
+  stationary_gyro_max: 0.08
+  bias_time_s: 1.0
+filter:
+  particles: 500
+  position_init_m: 0.08
+  heading_init_deg: 3.0
+  heading_noise_deg: 3.0
+  stride_noise_m: 0.005
+  min_stride_m: 0.01
+  resample_fraction: 0.5
+  mode_bin_m: 0.75
+  mode_min_mass: 0.2
+  mode_separation_m: 1.5
+  priors: {corridor: 1.0, room: 0.9, door: 1.0, stairs: 1.0}
+live:
+  sample_hz: 50
+  i2c_bus: 1
+  mpu6050_address: 0x68
+  gyro_z_sign: 1
+  udp: null
+  ble:
+    adapter: hci0
+    service_uuid: 5530628e-25a8-4a0f-94e5-448a4af7c9d1

@@ -1,0 +1,4 @@
+-r requirements.txt
+smbus2
+bleak>=3,<4
+dbus-fast>=2
