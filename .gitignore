@@ -1,3 +1,5 @@
 
 /canary-test/canary.tar.bz2
 /canary-test/**/*.onnx
+
+!/canary-test/sherpa-onnx-nemo-canary-180m-flash-en-es-de-fr-int8/*.int8.onnx
